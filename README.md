@@ -10,7 +10,12 @@ https://employee-academy.databricks.com/learn/courses/5854/building-rag-agents-w
 - elearning: https://partner-academy.databricks.com/learn/courses/5857/building-rag-agents-with-agent-bricks
 
 ## Module 2: Building Agentic Applications on Databricks
+branch=[building-agentic-applications-on-databricks](https://github.com/productiveAnalytics/databricks-Gen-AI-certification/tree/building-agentic-applications-on-databricks)
+
 https://employee-academy.databricks.com/learn/courses/5853/building-agentic-applications-on-databricks
+
+- lab: https://partner-academy.databricks.com/learn/courses/5850/building-agentic-applications-on-databricks
+- elearning: https://partner-academy.databricks.com/learn/courses/5856/building-agentic-applications-on-databricks
 
 ## Module 3: Agent Evaluation on Databricks
 https://employee-academy.databricks.com/learn/courses/5061/agent-evaluation-on-databricks
