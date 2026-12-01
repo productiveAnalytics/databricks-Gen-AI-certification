@@ -2,7 +2,12 @@
 Gen-AI certification prep for Databricks
 
 ## Module 1: Building RAG Agents with Agent Bricks
+branch=[building-rag-agents-with-agent-bricks](https://github.com/productiveAnalytics/databricks-Gen-AI-certification/tree/building-rag-agents-with-agent-bricks)
+
 https://employee-academy.databricks.com/learn/courses/5854/building-rag-agents-with-agent-bricks
+
+- lab: https://partner-academy.databricks.com/learn/courses/5851/building-rag-agents-with-agent-bricks
+- elearning: https://partner-academy.databricks.com/learn/courses/5857/building-rag-agents-with-agent-bricks
 
 ## Module 2: Building Agentic Applications on Databricks
 https://employee-academy.databricks.com/learn/courses/5853/building-agentic-applications-on-databricks
