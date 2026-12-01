@@ -1,0 +1,27 @@
+@import "@databricks/appkit-ui/styles.css";
+
+/* Course brand: teal as the primary color, coral for the send action */
+:root {
+  --primary: oklch(0.41 0.06 220);
+  --primary-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.41 0.06 220);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.55 0.06 220);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --primary: oklch(0.62 0.08 215);
+    --primary-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.62 0.08 215);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+  }
+}
+
+/* Explicit dark mode from the header toggle (src/theme.ts) */
+.dark {
+  --primary: oklch(0.62 0.08 215);
+  --primary-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.62 0.08 215);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+}

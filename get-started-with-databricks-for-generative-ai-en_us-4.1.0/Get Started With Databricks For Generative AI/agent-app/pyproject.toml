@@ -1,0 +1,27 @@
+[project]
+name = "agent-product-assistant"
+version = "0.1.0"
+description = "Product assistant: an OpenAI Agents SDK agent on the Agent Bricks runtime (DurableAgentServer), with UC function tools and managed memory, deployed on Databricks Apps"
+readme = "README.md"
+requires-python = ">=3.11"
+# Starts from the dependencies of the Agent Bricks CLI `openai` template
+# (databricks-agentbricks 0.10.0). databricks-agentbricks is pinned so the
+# courseware stays stable while the CLI is in Beta.
+dependencies = [
+    # Agent Bricks includes the HTTP runtime; this extra adds the openai framework adapter.
+    "databricks-agentbricks[openai]==0.10.0",
+    "uvicorn>=0.41.0",
+    "python-dotenv>=1.2.1",
+    "databricks-sdk>=0.124.0",
+    "databricks-agents>=1.9.3",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["agent", "runtime"]
+
+[project.scripts]
+start-server = "runtime.main:main"

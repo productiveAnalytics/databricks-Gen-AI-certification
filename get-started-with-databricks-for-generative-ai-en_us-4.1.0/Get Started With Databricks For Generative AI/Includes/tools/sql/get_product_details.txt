@@ -1,0 +1,21 @@
+CREATE OR REPLACE FUNCTION get_product_details(
+    product_id STRING COMMENT 'The 10-character product ID (ASIN), e.g. returned by search_products'
+)
+RETURNS TABLE (
+    title STRING,
+    brand STRING,
+    manufacturer STRING,
+    final_price DOUBLE,
+    currency STRING,
+    availability STRING,
+    rating DOUBLE,
+    review_count BIGINT,
+    delivery STRING
+)
+COMMENT 'Returns the current price, availability, rating, and delivery estimate for one product. Use this after search_products when the shopper asks about price, stock, ratings, or delivery.'
+LANGUAGE SQL
+RETURN (
+    SELECT Title, Brand, Manufacturer, Final_Price, Currency, Availability, Rating, Review_Count, Delivery
+    FROM dbacademy.get_started_genai.product_listings
+    WHERE ASIN = product_id
+);

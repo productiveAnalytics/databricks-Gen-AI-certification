@@ -1,0 +1,33 @@
+CREATE OR REPLACE FUNCTION search_products(
+    search_term STRING COMMENT 'What the shopper is looking for, in plain words, e.g. quiet coffee maker for a small kitchen'
+)
+RETURNS TABLE (
+    product_id STRING,
+    title STRING,
+    brand STRING,
+    document STRING
+)
+COMMENT 'Searches the product catalog with AI Search and returns the 5 most relevant products, with their description, features, price, and availability. Use this to find or recommend products.'
+LANGUAGE SQL
+RETURN (
+    WITH r AS (
+        SELECT ai_search(
+            search_term,
+            PARSE_JSON('[{"type": "vector_search",
+                          "config": {"index_name": "dbacademy.get_started_genai.product_text_index",
+                                     "text_col": "document",
+                                     "doc_uri_col": "product_id"}}]'),
+            'Return the most relevant products.',
+            map('generate_answer', 'false')
+        ) AS result
+    ),
+    hits AS (
+        SELECT d.pos AS rank, d.value:doc_uri::STRING AS product_id
+        FROM r, LATERAL variant_explode(r.result:document) AS d
+    )
+    SELECT p.product_id, p.title, p.brand, p.document
+    FROM hits h
+    JOIN dbacademy.get_started_genai.product_text p ON p.product_id = h.product_id
+    ORDER BY h.rank
+    LIMIT 5
+);

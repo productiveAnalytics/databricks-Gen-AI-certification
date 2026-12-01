@@ -1,0 +1,30 @@
+command: ["uv", "run", "start-server"]
+# Databricks Apps listen on port 8000. DurableAgentServer serves the agent at
+# /api/invocations, and the course's chat UI at /.
+
+# Workspace-Setup deploys this app and REPLACES this env list at deploy time with
+# the values for the course workspace (as `agentbricks deploy` would). The values
+# below only apply to local development.
+env:
+  # Tracing: a destination and an experiment
+  - name: MLFLOW_TRACKING_URI
+    value: "databricks"
+  - name: MLFLOW_EXPERIMENT_ID
+    valueFrom: "experiment"
+  # Unity Gateway model service the agent calls (catalog.schema.name). This is the
+  # variable `agentbricks experimental models bind` sets for a model service you own.
+  - name: AGENT_MODEL_SERVICE_AGENT
+    value: "dbacademy.get_started_genai.genai-training-model"
+  # Model endpoint the model service routes to (shown in the UI header if the
+  # app can't read the model service's routing)
+  - name: MODEL_SERVED_BY
+    value: "databricks-gpt-5-6-sol"
+  # Agent memory: the Agent Bricks managed stores declared in agent.toml.
+  # Workspace-Setup creates them, grants the app's service principal WRITE, and
+  # sets these two variables at deploy time, as `agentbricks deploy` would.
+  # Without them, conversation history is kept in memory and there is no
+  # long-term memory.
+  # - name: AGENT_SESSION_STORE
+  #   value: "agent-bricks-product-assistant-sessions"
+  # - name: AGENT_MEMORY_STORE
+  #   value: "agent-bricks-product-assistant-memory"

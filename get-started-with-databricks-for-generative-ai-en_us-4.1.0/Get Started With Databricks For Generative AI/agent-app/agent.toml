@@ -1,0 +1,50 @@
+# Declares the Databricks-managed resources this agent uses. `agentbricks init`
+# creates this file, and `agentbricks deploy` reads it to provision and wire them.
+#
+# In this course, Workspace-Setup deploys the app instead of `agentbricks deploy`,
+# so the course doesn't depend on a live run of a Beta CLI. This file still
+# records the agent's configuration the way the CLI expects it.
+schema_version = 1
+
+[agent]
+framework = "openai"
+server = "agentbricks"
+# `agentbricks deploy` from this folder deploys the app agent-bricks-product-assistant,
+# the name Workspace-Setup uses.
+deployment_name = "product-assistant"
+
+# Traces go to the shared course experiment. Setup passes its ID to the app as
+# MLFLOW_EXPERIMENT_ID, which is what `agentbricks deploy` would do.
+[tracing]
+experiment_name = "/Shared/get-started-genai-app"
+
+# Tools: the Unity Catalog functions in the shared dbacademy.get_started_genai schema.
+# The runtime calls each one through Databricks' managed MCP server for UC
+# functions, as the app's service principal (auth = "app"); Workspace-Setup
+# grants it EXECUTE. Written with `agentbricks tools add uc-function ... --auth app`.
+[[tools]]
+id = "search_products"
+auth = "app"
+source = {kind = "uc_function", function = "dbacademy.get_started_genai.search_products"}
+[[tools]]
+id = "get_product_details"
+auth = "app"
+source = {kind = "uc_function", function = "dbacademy.get_started_genai.get_product_details"}
+
+
+# Memory stores: store IDs must be unique beyond one workspace, so Workspace-Setup
+# creates each store as the name below followed by "-<workspace ID in base 36>" and passes
+# that ID to the app. The names here are the base names.
+#
+# Long-term memory: facts the agent saves about each signed-in user, recalled in
+# all of their conversations. `agentbricks memory bind` wrote this; Workspace-Setup
+# creates the store, grants the app's service principal WRITE, and passes the
+# store ID to the app as AGENT_MEMORY_STORE (what `agentbricks deploy` does).
+[memory_store]
+name = "agent-bricks-product-assistant-memory"
+
+# Short-term memory: each conversation's transcript, one session per conversation,
+# partitioned by user. `agentbricks sessions bind` wrote this; Workspace-Setup
+# creates the store, grants the app WRITE, and sets AGENT_SESSION_STORE.
+[session_store]
+name = "agent-bricks-product-assistant-sessions"

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Product Assistant</title>
+    <script>
+      // Apply the saved light/dark choice before first paint (see src/theme.ts)
+      (function () {
+        var t = localStorage.getItem('agent-ui-theme');
+        if (t !== 'light' && t !== 'dark') {
+          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.classList.add(t);
+        document.documentElement.style.colorScheme = t;
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-DjYYc86E.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-C5qHGqMD.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

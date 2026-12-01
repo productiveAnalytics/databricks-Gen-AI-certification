@@ -1,0 +1,117 @@
+[
+  {
+    "user_id": "shopper_01",
+    "turns": [
+      {
+        "user": "I need a quiet coffee maker for a small kitchen. What do you recommend?",
+        "tool_calls": [
+          {
+            "name": "dbacademy__get_started_genai__search_products",
+            "arguments": {
+              "search_term": "quiet coffee maker for a small kitchen"
+            },
+            "output": "{\"is_truncated\": false, \"columns\": [\"product_id\", \"title\", \"brand\", \"document\"], \"rows\": [[\"3U1HBJ6TXF\", \"Bluetooth Coffee Maker\", \"AeroHub\", \"AeroHub Bluetooth Coffee Maker\\nBluetooth Coffee Maker from AeroHub is intended as a practical option for people who want something reliable without adding unnecessary complexity to their daily routine. It focuses on straightforward operation, so you do not need any special experience to start using it, and it fits easily into a variety of home or office setups. The overall build aims to balance durability with a clean, neutral appearance. Key aspects include Adjustable settings; Quiet operation; Space-saving design, combined to offer a balanced experience that feels easy to live with over time.\\nFeatures: Adjustable settings; Quiet operation; Space-saving design\\nPrice: 773.0 AUD (In Stock)\"], [\"1IZXTNSRTW\", \"LED Coffee Maker\", \"AeroSystems\", \"AeroSystems LED Coffee Maker\\nWith the LED Coffee Maker, AeroSystems aims to offer a practical companion for routine tasks, whether you are at home or at work. The product is structured so that you can start using it with minimal preparation, and its proportions are chosen to fit comfortably into compact spaces. The set of characteristics grouped under Durable build; Stable performance; Low maintenance reflects this philosophy, focusing on ease of handling, simple upkeep, and consistent performance.\\nFeatures: Durable build; Stable performance; Low maintenance\\nPrice: 386.0 GBP (Limited Stock)\"], [\"O7UTXZBDQ5\", \"Bluetooth Coffee Maker\", \"PolarHub\", \"PolarHub Bluetooth Coffee Maker\\nWith the Bluetooth Coffee Maker, PolarHub aims to offer a practical companion for routine tasks, whether you are at home or at work. The product is structured so that you can start using it with minimal preparation, and its proportions are chosen to fit comfortably into compact spaces. The set of characteristics grouped under Non-slip base; Practical layout; Optimized for regular workloads reflects this philosophy, focusing on ease of handling, simple upkeep, and consistent performance.\\nFeatures: Non-slip base; Practical layout; Optimized for regular workloads\\nPrice: 396.0 AUD (Available Soon)\"]]}"
+          }
+        ],
+        "assistant": "Here are two good options for a small kitchen:\n\n- **AeroHub Bluetooth Coffee Maker**: 773 AUD, in stock. It has a compact, simple design that suits everyday use.\n- **AeroSystems LED Coffee Maker**: 386 GBP, limited stock. It focuses on quiet, steady operation."
+      }
+    ]
+  },
+  {
+    "user_id": "shopper_02",
+    "turns": [
+      {
+        "user": "Which portable speakers do you have?",
+        "tool_calls": [
+          {
+            "name": "dbacademy__get_started_genai__search_products",
+            "arguments": {
+              "search_term": "portable speaker"
+            },
+            "output": "{\"is_truncated\": false, \"columns\": [\"product_id\", \"title\", \"brand\", \"document\"], \"rows\": [[\"BIKCIDKWNN\", \"High Precision Speaker\", \"PolarSystems\", \"PolarSystems High Precision Speaker\\nWith the High Precision Speaker, PolarSystems aims to offer a practical companion for routine tasks, whether you are at home or at work. The product is structured so that you can start using it with minimal preparation, and its proportions are chosen to fit comfortably into compact spaces. The set of characteristics grouped under Compact form factor; Simple controls; Works well in home or office reflects this philosophy, focusing on ease of handling, simple upkeep, and consistent performance.\\nFeatures: Compact form factor; Simple controls; Works well in home or office\\nPrice: 729.0 EUR (Preorder Available)\"], [\"5FYCZU80ZR\", \"Stainless Steel Speaker\", \"PolarDesigns\", \"PolarDesigns Stainless Steel Speaker\\nWith the Stainless Steel Speaker, PolarDesigns aims to offer a practical companion for routine tasks, whether you are at home or at work. The product is structured so that you can start using it with minimal preparation, and its proportions are chosen to fit comfortably into compact spaces. The set of characteristics grouped under Sturdy construction; Balanced design; Straightforward handling reflects this philosophy, focusing on ease of handling, simple upkeep, and consistent performance.\\nFeatures: Sturdy construction; Balanced design; Straightforward handling\\nPrice: 376.0 AUD (In Stock)\"], [\"JVXHSHV1Y0\", \"Touchscreen Speaker\", \"ZenithLine\", \"ZenithLine Touchscreen Speaker\\nZenithLine's Touchscreen Speaker is designed around everyday patterns of use, where reliability and clarity matter more than constant adjustment. Its controls and behavior are easy to understand from the moment you take it out of the box, and its neutral style blends into different environments. The inclusion of Portable size; User-friendly layout; Supports regular use is aimed at supporting daily tasks while keeping the overall experience calm and manageable.\\nFeatures: Portable size; User-friendly layout; Supports regular use\\nPrice: 163.0 AUD (In Stock)\"]]}"
+          }
+        ],
+        "assistant": "We carry a few speakers you might like: the **PolarSystems High Precision Speaker**, the **PolarDesigns Stainless Steel Speaker**, and the **ZenithLine Touchscreen Speaker**. They're all easy to set up and work well at home or on the go."
+      }
+    ]
+  },
+  {
+    "user_id": "shopper_03",
+    "turns": [
+      {
+        "user": "If I order the NovaLine Foldable Keyboard today, when will it arrive?",
+        "tool_calls": [
+          {
+            "name": "dbacademy__get_started_genai__search_products",
+            "arguments": {
+              "search_term": "NovaLine Foldable Keyboard"
+            },
+            "output": "{\"is_truncated\": false, \"columns\": [\"product_id\", \"title\", \"brand\", \"document\"], \"rows\": [[\"IVUZZPQK51\", \"Foldable Keyboard\", \"NovaLine\", \"NovaLine Foldable Keyboard\\nNovaLine's Foldable Keyboard is designed around everyday patterns of use, where reliability and clarity matter more than constant adjustment. Its controls and behavior are easy to understand from the moment you take it out of the box, and its neutral style blends into different environments. The inclusion of Adjustable settings; Quiet operation; Space-saving design is aimed at supporting daily tasks while keeping the overall experience calm and manageable.\\nFeatures: Adjustable settings; Quiet operation; Space-saving design\\nPrice: 227.0 USD (In Stock)\"]]}"
+          },
+          {
+            "name": "dbacademy__get_started_genai__get_product_details",
+            "arguments": {
+              "product_id": "IVUZZPQK51"
+            },
+            "output": "{\"is_truncated\": false, \"columns\": [\"title\", \"brand\", \"manufacturer\", \"final_price\", \"currency\", \"availability\", \"rating\", \"review_count\", \"delivery\"], \"rows\": [[\"Foldable Keyboard\", \"NovaLine\", \"PolarEdge Systems\", 227.0, \"USD\", \"In Stock\", 2.0, 6140, \"Arrives next week\"]]}"
+          }
+        ],
+        "assistant": "The **NovaLine Foldable Keyboard** costs 227 USD and is in stock. Delivery: arrives next week."
+      }
+    ]
+  },
+  {
+    "user_id": "shopper_04",
+    "turns": [
+      {
+        "user": "How fast does the AeroHub Bluetooth Coffee Maker ship?",
+        "tool_calls": [
+          {
+            "name": "dbacademy__get_started_genai__search_products",
+            "arguments": {
+              "search_term": "AeroHub Bluetooth Coffee Maker"
+            },
+            "output": "{\"is_truncated\": false, \"columns\": [\"product_id\", \"title\", \"brand\", \"document\"], \"rows\": [[\"3U1HBJ6TXF\", \"Bluetooth Coffee Maker\", \"AeroHub\", \"AeroHub Bluetooth Coffee Maker\\nBluetooth Coffee Maker from AeroHub is intended as a practical option for people who want something reliable without adding unnecessary complexity to their daily routine. It focuses on straightforward operation, so you do not need any special experience to start using it, and it fits easily into a variety of home or office setups. The overall build aims to balance durability with a clean, neutral appearance. Key aspects include Adjustable settings; Quiet operation; Space-saving design, combined to offer a balanced experience that feels easy to live with over time.\\nFeatures: Adjustable settings; Quiet operation; Space-saving design\\nPrice: 773.0 AUD (In Stock)\"]]}"
+          }
+        ],
+        "assistant": "Good news: the **AeroHub Bluetooth Coffee Maker** (773 AUD) ships within 24 hours, so you'll have it in a day or two."
+      }
+    ]
+  },
+  {
+    "user_id": "shopper_05",
+    "turns": [
+      {
+        "user": "Do you sell gift cards?",
+        "tool_calls": [
+          {
+            "name": "dbacademy__get_started_genai__search_products",
+            "arguments": {
+              "search_term": "gift card"
+            },
+            "output": "{\"is_truncated\": false, \"columns\": [\"product_id\", \"title\", \"brand\", \"document\"], \"rows\": [[\"PYE9R1F63A\", \"Adjustable Travel Bag\", \"NimbusWorks\", \"NimbusWorks Adjustable Travel Bag\\nNimbusWorks's Adjustable Travel Bag is designed around everyday patterns of use, where reliability and clarity matter more than constant adjustment. Its controls and behavior are easy to understand from the moment you take it out of the box, and its neutral style blends into different environments. The inclusion of Compact form factor; Simple controls; Works well in home or office is aimed at supporting daily tasks while keeping the overall experience calm and manageable.\\nFeatures: Compact form factor; Simple controls; Works well in home or office\\nPrice: 331.0 AUD (Preorder Available)\"], [\"K4OTBGDPUH\", \"Touchscreen Travel Bag\", \"TerraCore\", \"TerraCore Touchscreen Travel Bag\\nTerraCore created the Touchscreen Travel Bag for users who prefer dependable tools that stay out of the way and simply do their job. Rather than focusing on flashy add-ons, the product emphasizes a clear layout and familiar controls, so it feels approachable even on the first use. Core design points include Non-slip base; Practical layout; Optimized for regular workloads, which are grouped together to prioritize ease of use, steady performance, and a calm presence in day-to-day life.\\nFeatures: Non-slip base; Practical layout; Optimized for regular workloads\\nPrice: 91.0 CAD (Preorder Available)\"]]}"
+          }
+        ],
+        "assistant": "I couldn't find gift cards in our catalog. I can help you pick a product as a gift instead. Who is it for?"
+      }
+    ]
+  },
+  {
+    "user_id": "shopper_06",
+    "turns": [
+      {
+        "user": "What's a good webcam for video calls?",
+        "tool_calls": [
+          {
+            "name": "dbacademy__get_started_genai__search_products",
+            "arguments": {
+              "search_term": "webcam for video calls"
+            },
+            "output": "{\"is_truncated\": false, \"columns\": [\"product_id\", \"title\", \"brand\", \"document\"], \"rows\": [[\"65AEJT70EB\", \"Portable Webcam\", \"VertexDesigns\", \"VertexDesigns Portable Webcam\\nWith the Portable Webcam, VertexDesigns aims to offer a practical companion for routine tasks, whether you are at home or at work. The product is structured so that you can start using it with minimal preparation, and its proportions are chosen to fit comfortably into compact spaces. The set of characteristics grouped under Adjustable settings; Quiet operation; Space-saving design reflects this philosophy, focusing on ease of handling, simple upkeep, and consistent performance.\\nFeatures: Adjustable settings; Quiet operation; Space-saving design\\nPrice: 638.0 INR (Preorder Available)\"], [\"B1EYCEF2CT\", \"UltraSlim Webcam\", \"NimbusGear\", \"NimbusGear UltraSlim Webcam\\nNimbusGear's UltraSlim Webcam is designed around everyday patterns of use, where reliability and clarity matter more than constant adjustment. Its controls and behavior are easy to understand from the moment you take it out of the box, and its neutral style blends into different environments. The inclusion of Adjustable settings; Quiet operation; Space-saving design is aimed at supporting daily tasks while keeping the overall experience calm and manageable.\\nFeatures: Adjustable settings; Quiet operation; Space-saving design\\nPrice: 415.0 EUR (Preorder Available)\"]]}"
+          }
+        ],
+        "assistant": "The **VertexDesigns Portable Webcam** is a solid choice for video calls: 638 INR, preorder available, rated 5 out of 5."
+      }
+    ]
+  }
+]

@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+
+# Agent Bricks local dev artifacts (`agentbricks dev`). Keep .agentbricks/project.toml:
+# it records the template the project came from, and `agentbricks doctor` checks it.
+.agentbricks/*
+!.agentbricks/project.toml
+app.agentbricksdev.yaml
+local_agent_sessions.db
+local_agent_sessions.db-*

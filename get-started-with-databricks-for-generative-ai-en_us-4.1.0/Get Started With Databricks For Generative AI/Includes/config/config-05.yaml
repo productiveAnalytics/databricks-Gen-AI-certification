@@ -1,0 +1,48 @@
+# ============================================================
+# Course Setup Configuration (see Includes/_lib/setup_orchestrator.py)
+# Sections left out are skipped.
+# ============================================================
+
+# Set to true for development (enables manifest validation + cleanup)
+dev_mode: false
+
+# Set to true to drop the catalog after setup (requires dev_mode: true)
+resource_cleanup: false
+
+# Set to true if this course uses the Medallion Lab pattern
+medallion_lab: false
+
+# Course name — must match the 'course' field in manifest.yaml
+course_name: "Get Started with Databricks for Generative AI"
+
+# Serverless compute version check (remove to skip check)
+serverless_compute_version: "6"
+
+# Learner catalog: labuser_<user> (non-Vocareum) or the Vocareum user catalog.
+# The shared course data lives in dbacademy.get_started_genai (created by Workspace-Setup).
+catalog:
+  prefix: "labuser"
+  schema_name: "genai"
+
+# Used by: 5.1 Demo - Explore a Deployed Agent App
+#
+# The demo uses the shared app (created by Workspace-Setup) and the learner's own
+# evaluation experiment. Setup loads that experiment with sample product
+# assistant traces (Includes/data/sample_traces.json), so learners can add a
+# judge and feedback without affecting each other.
+mlflow:
+  experiment_name: "get-started-genai-evaluation"
+
+synthetic_traces:
+  enabled: true
+  sessions_file: "data/sample_traces.json"   # relative to Includes/
+  system_prompt: "You are a product assistant for an online store."
+  message_only_inputs: true
+  agent_name: "Product Assistant"   # root span name for traces with tool calls
+
+libraries:
+  groups:
+    - pyyaml
+    - databricks-sdk
+    - mlflow
+    - databricks-agents
