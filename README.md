@@ -18,7 +18,12 @@ https://employee-academy.databricks.com/learn/courses/5853/building-agentic-appl
 - elearning: https://partner-academy.databricks.com/learn/courses/5856/building-agentic-applications-on-databricks
 
 ## Module 3: Agent Evaluation on Databricks
+branch=[genai-agent-evaluation-on-databricks](https://github.com/productiveAnalytics/databricks-Gen-AI-certification/tree/genai-agent-evaluation-on-databricks)
+
 https://employee-academy.databricks.com/learn/courses/5061/agent-evaluation-on-databricks
+
+- lab: https://partner-academy.databricks.com/learn/courses/5060/agent-evaluation-on-databricks
+- elearning: https://partner-academy.databricks.com/learn/courses/5062/agent-evaluation-on-databricks
 
 ## Module 4: Deploying and Monitoring Agent Applications on Databricks
 https://employee-academy.databricks.com/learn/courses/5852/deploying-and-monitoring-agent-applications-on-databricks
