@@ -41,3 +41,9 @@ https://employee-academy.databricks.com/learn/courses/5852/deploying-and-monitor
 branch=[get-started-with-databricks-for-generative-ai](https://github.com/productiveAnalytics/databricks-Gen-AI-certification/tree/get-started-with-databricks-for-generative-ai)
 
 https://partner-academy.databricks.com/learn/courses/3479/get-started-with-databricks-for-generative-ai
+
+## Get Started with AI Agents on Databricks
+branch=[get-started-with-ai-agents-on-databricks](https://github.com/productiveAnalytics/databricks-Gen-AI-certification/tree/get-started-with-ai-agents-on-databricks)
+
+https://partner-academy.databricks.com/learn/courses/6809/get-started-with-ai-agents-on-databricks
+
