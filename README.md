@@ -47,3 +47,8 @@ branch=[get-started-with-ai-agents-on-databricks](https://github.com/productiveA
 
 https://partner-academy.databricks.com/learn/courses/6809/get-started-with-ai-agents-on-databricks
 
+## Building Persistent Memory for AI Agents with Lakebase on Databricks
+branch=[building-persistent-memory-for-ai-agents-with-lakebase-on-databricks](https://github.com/productiveAnalytics/databricks-Gen-AI-certification/tree/building-persistent-memory-for-ai-agents-with-lakebase-on-databricks)
+
+https://partner-academy.databricks.com/learn/courses/5708/building-persistent-memory-for-ai-agents-with-lakebase-on-databricks
+
