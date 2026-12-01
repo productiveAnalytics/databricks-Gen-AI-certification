@@ -1,0 +1,8 @@
+# Libraries for the admin-only Workspace-Setup notebook. Workspace-Setup builds
+# the shared course assets itself (see that notebook); only libraries come from here.
+libraries:
+  groups:
+    - pyyaml
+    - databricks-sdk
+    - databricks-ai-search
+    - mlflow

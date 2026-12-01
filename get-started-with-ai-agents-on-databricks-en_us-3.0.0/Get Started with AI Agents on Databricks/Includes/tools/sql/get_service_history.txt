@@ -1,0 +1,19 @@
+CREATE OR REPLACE FUNCTION get_service_history(
+    user_email STRING COMMENT 'Email address of the customer, e.g. nicolas.pelaez@example.com'
+)
+RETURNS TABLE (
+    issue_category STRING,
+    interaction_count INT,
+    todays_date DATE
+)
+COMMENT 'Returns how many customer service interactions a customer has had in each issue category (for example Returns, Billing, Technical Support), along with the current date. Use this to review the support history of a customer, such as how many returns they have made, before deciding on next steps.'
+LANGUAGE SQL
+RETURN (
+    SELECT
+        issue_category,
+        CAST(count(*) AS INT) AS interaction_count,
+        current_date() AS todays_date
+    FROM dbacademy.datasets.cust_service_data
+    WHERE email = user_email
+    GROUP BY issue_category
+);

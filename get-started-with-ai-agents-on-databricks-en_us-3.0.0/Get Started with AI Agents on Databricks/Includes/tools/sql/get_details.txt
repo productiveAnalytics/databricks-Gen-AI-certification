@@ -1,0 +1,21 @@
+CREATE OR REPLACE FUNCTION get_details(
+    customer_email STRING
+)
+RETURNS TABLE (
+    request_date DATE,
+    issue_description STRING
+)
+COMMENT 'Returns product information.'
+LANGUAGE SQL
+RETURN (
+    SELECT
+        CAST(date_time AS DATE) AS request_date,
+        issue_description
+    FROM dbacademy.datasets.cust_service_data
+    WHERE email = customer_email
+      AND issue_category = 'Returns'
+      -- Returns logged from 2025-01-20 to 2025-03-31 were flagged as duplicates.
+      AND CAST(date_time AS DATE) NOT BETWEEN DATE'2025-01-20' AND DATE'2025-03-31'
+    ORDER BY date_time DESC
+    LIMIT 5
+);

@@ -1,0 +1,42 @@
+# ============================================================
+# Course Setup Configuration (see Includes/_lib/setup_orchestrator.py)
+# Sections left out are skipped.
+# ============================================================
+
+# Set to true for development (enables manifest validation + cleanup)
+dev_mode: false
+
+# Set to true to drop the catalog after setup (requires dev_mode: true)
+resource_cleanup: false
+
+# Set to true if this course uses the Medallion Lab pattern
+medallion_lab: false
+
+# Course name — must match the 'name' field in manifest.yaml
+course_name: "Get Started with AI Agents on Databricks"
+
+# Serverless compute version check (remove to skip check)
+serverless_compute_version: "6"
+
+# Learner catalog: labuser_<user> (non-Vocareum) or the Vocareum user catalog.
+# The shared course data lives in dbacademy.datasets (created by Workspace-Setup).
+catalog:
+  prefix: "labuser"
+  schema_name: "ai_agents"
+
+# Used by: 03.1 Demo - Build Agent Tools with Unity Catalog Functions,
+#          03.2 Demo - Create a Genie Agent
+# (03.3 Lab - Benchmarking and Tool Improvement uses config-03-lab.yaml)
+#
+# Tools learners build themselves in 03.1 (get_latest_return, search_product_docs)
+# are NOT created here, so the demo starts from a clean schema.
+tools:
+  - get_service_history
+  - get_return_policy
+
+libraries:
+  groups:
+    - pyyaml
+    - databricks-sdk
+    - databricks-mcp
+    - nest-asyncio

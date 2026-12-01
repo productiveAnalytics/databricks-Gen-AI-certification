@@ -1,0 +1,20 @@
+CREATE OR REPLACE FUNCTION get_latest_return()
+RETURNS TABLE (
+    purchase_date DATE,
+    issue_category STRING,
+    issue_description STRING,
+    name STRING
+)
+COMMENT 'Returns the five most recent return requests in the customer service queue, newest first. Takes no arguments. Use this to see which returns are waiting to be handled.'
+LANGUAGE SQL
+RETURN (
+    SELECT
+        CAST(date_time AS DATE) AS purchase_date,
+        issue_category,
+        issue_description,
+        name
+    FROM dbacademy.datasets.cust_service_data
+    WHERE issue_category = 'Returns'
+    ORDER BY date_time DESC
+    LIMIT 5
+);

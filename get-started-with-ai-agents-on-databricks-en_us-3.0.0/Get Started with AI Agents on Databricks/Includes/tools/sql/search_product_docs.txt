@@ -1,0 +1,19 @@
+CREATE OR REPLACE FUNCTION search_product_docs(
+    search_term STRING COMMENT 'Product name or a short description of the problem, e.g. bluetooth headphones not pairing'
+)
+RETURNS TABLE (
+    product_name STRING,
+    doc STRING
+)
+COMMENT 'Searches product documentation with AI Search and returns the documentation for the most relevant product, including setup and troubleshooting steps. Use this for technical support questions about a specific product.'
+LANGUAGE SQL
+RETURN (
+    SELECT
+        product_name,
+        indexed_doc AS doc
+    FROM vector_search(
+        index => 'dbacademy.datasets.product_docs_index',
+        query => search_term,
+        num_results => 1
+    )
+);

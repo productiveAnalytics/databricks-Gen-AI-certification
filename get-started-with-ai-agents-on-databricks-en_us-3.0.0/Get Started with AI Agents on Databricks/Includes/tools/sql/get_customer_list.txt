@@ -1,0 +1,22 @@
+CREATE OR REPLACE FUNCTION get_customer_list()
+RETURNS TABLE (
+    name STRING,
+    email STRING,
+    return_requests INT
+)
+COMMENT 'test function'
+LANGUAGE SQL
+RETURN (
+    SELECT
+        name,
+        email,
+        CAST(COUNT(*) AS INT) AS return_requests
+    FROM dbacademy.datasets.cust_service_data
+    WHERE issue_category = 'Returns'
+      -- The returns team flagged returns logged from 2025-01-20 to 2025-03-31:
+      -- a returns-system migration recorded many of them twice, so they are not counted.
+      AND CAST(date_time AS DATE) NOT BETWEEN DATE'2025-01-20' AND DATE'2025-03-31'
+    GROUP BY name, email
+    ORDER BY return_requests DESC, email
+    LIMIT 10
+);

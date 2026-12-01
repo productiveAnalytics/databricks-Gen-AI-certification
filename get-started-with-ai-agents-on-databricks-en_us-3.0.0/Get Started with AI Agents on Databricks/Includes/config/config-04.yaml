@@ -1,0 +1,46 @@
+# ============================================================
+# Course Setup Configuration (see Includes/_lib/setup_orchestrator.py)
+# Sections left out are skipped.
+# ============================================================
+
+# Set to true for development (enables manifest validation + cleanup)
+dev_mode: false
+
+# Set to true to drop the catalog after setup (requires dev_mode: true)
+resource_cleanup: false
+
+# Set to true if this course uses the Medallion Lab pattern
+medallion_lab: false
+
+# Course name — must match the 'name' field in manifest.yaml
+course_name: "Get Started with AI Agents on Databricks"
+
+# Serverless compute version check (remove to skip check)
+serverless_compute_version: "6"
+
+# Learner catalog: labuser_<user> (non-Vocareum) or the Vocareum user catalog.
+# The shared course data lives in dbacademy.datasets (created by Workspace-Setup).
+catalog:
+  prefix: "labuser"
+  schema_name: "ai_agents"
+
+# Used by: 04.1 Demo - Explore an Agentic Application
+#
+# A personal MLflow experiment with sample customer service agent traces
+# (including tool calls), where each learner adds human feedback without
+# affecting other learners. The shared app's experiment stays read-only.
+mlflow:
+  experiment_name: "get-started-agent-evaluation"
+
+synthetic_traces:
+  enabled: true
+  sessions_file: "data/sample_traces.json"   # relative to Includes/
+  system_prompt: "You are a customer service agent for an online electronics retailer."
+  message_only_inputs: true
+  agent_name: "Customer Service Agent"   # root span name for traces with tool calls
+
+libraries:
+  groups:
+    - pyyaml
+    - databricks-sdk
+    - mlflow

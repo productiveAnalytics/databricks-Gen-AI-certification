@@ -1,0 +1,24 @@
+command: ["uv", "run", "start-server"]
+# Databricks Apps listen on port 8000. The agent server serves both the JSON API
+# (/invocations) and the static chat UI (/).
+
+# Workspace-Setup deploys this app with AppDeployer, which REPLACES this env list
+# at deploy time with the values for the course workspace. The values below only
+# apply to local development.
+env:
+  - name: MLFLOW_TRACKING_URI
+    value: "databricks"
+  - name: MLFLOW_REGISTRY_URI
+    value: "databricks-uc"
+  - name: MLFLOW_EXPERIMENT_ID
+    valueFrom: "experiment"
+  # Unity Gateway model service the agent calls (catalog.schema.name)
+  - name: MODEL_SERVICE
+    value: "dbacademy.datasets.agent-training-model"
+  # Model endpoint the model service routes to (shown in the UI header if the
+  # app can't read the model service's routing)
+  - name: MODEL_SERVED_BY
+    value: "databricks-claude-sonnet-4-5"
+  # Unity Catalog schema whose SQL functions the agent uses as tools (via managed MCP)
+  - name: TOOLS_SCHEMA
+    value: "dbacademy.datasets"

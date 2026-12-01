@@ -1,0 +1,19 @@
+CREATE OR REPLACE FUNCTION get_return_policy(
+    policy_name STRING COMMENT 'Exact policy name. One of: Account Cancellation Policy, Exchange Policy, Refund Policy, Warranty Policy, Privacy Policy, Return Policy'
+)
+RETURNS TABLE (
+    policy STRING,
+    policy_details STRING,
+    last_updated DATE
+)
+COMMENT 'Returns the full text of a company policy by name, such as the Return Policy or Refund Policy. Use this to check whether a customer request complies with company guidelines, for example whether an item is still within the return window.'
+LANGUAGE SQL
+RETURN (
+    SELECT
+        policy,
+        policy_details,
+        last_updated
+    FROM dbacademy.datasets.policies
+    WHERE policy = policy_name
+    LIMIT 1
+);
