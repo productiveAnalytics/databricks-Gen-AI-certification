@@ -1,0 +1,17 @@
+CREATE OR REPLACE FUNCTION budget_constraints(
+  budget DOUBLE COMMENT "The budget for the trip",
+  neighborhood_name STRING COMMENT "The neighborhood name to filter by (e.g., 'Mission', 'Upper Market')"
+)
+RETURNS TABLE
+LANGUAGE SQL
+DETERMINISTIC
+COMMENT 'Returns a table of Airbnb listings that match the specified budget and neighborhood. The function takes two arguments: budget and neighborhood_name.'
+RETURN
+SELECT *
+FROM sf_airbnb_listings
+WHERE
+neighbourhood_cleansed = neighborhood_name
+AND price >= budget
+AND price <= budget + 20
+AND REGEXP_REPLACE(price, '[^0-9.]', '') != ''
+ORDER BY price DESC

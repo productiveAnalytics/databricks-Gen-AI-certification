@@ -1,0 +1,31 @@
+# Demo Setup Configuration
+
+medallion_lab: false
+dev_mode: false
+resource_cleanup: false
+
+# Set Course Name — must match the lab 'name' field in manifest.yaml
+course_name: "Enablement Medallion Labs"
+
+# Compute check for correct serverless version
+serverless_compute_version: "5"
+
+# Catalog and Schema
+catalog:
+  name: null          # null = auto-detect (Vocareum: username, other: prefix_username)
+  prefix: "labuser"   # Used when auto-creating a catalog outside Vocareum
+  schema_name: "lb_ai_training"
+
+# Dataset (remove this section to skip data loading)
+data:
+  databricks_share_name: "databricks_airbnb_sample_data"   ## <------ A. Modify if using your own workspace
+  table_name: "sf_airbnb_listings"
+  vocareum_share_name: "airbnb_sample_data"   # must match exactly as in the manifest
+
+# Agent Setup (set llm_endpoint_name to enable agent registration)
+agents:
+  llm_endpoint_name: "databricks-claude-sonnet-4-6"       # null = skip all agent steps
+  deploy: false                 # true = also deploy to a model serving endpoint after UC registration
+  alias: "champion"
+  # lakebase_instance_name: "dba-lakebase-ai"  # set to a Lakebase instance name to enable
+  lakebase_autoscaling_branch: "production" # configure to override 

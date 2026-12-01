@@ -1,0 +1,991 @@
+# Demo Setup Configuration
+
+medallion_lab: false
+dev_mode: false
+resource_cleanup: false
+
+# Set Course Name — must match the lab 'name' field in manifest.yaml
+course_name: "Enablement Medallion Labs"
+
+# Compute check for correct serverless version
+serverless_compute_version: "5"
+
+# Catalog and Schema
+catalog:
+  name: null          # null = auto-detect (Vocareum: username, other: prefix_username)
+  prefix: "labuser"   # Used when auto-creating a catalog outside Vocareum
+  schema_name: "lb_ai_training"
+
+# Dataset — same data as Lab 1 (skips re-ingest if table already exists)
+data:
+  databricks_share_name: "databricks_airbnb_sample_data"
+  table_name: "sf_airbnb_listings"
+  vocareum_share_name: "airbnb_sample_data"
+
+tools:
+  - cnt_by_room_type
+  - budget_constraints
+
+
+files:
+  file1:
+    folder_name: "lakebase-agent-app"   # <-- shared folder for all files
+    name: "agent.py"
+    file1_contents: |
+      import json
+      import logging
+      import os
+      import uuid
+      from contextlib import asynccontextmanager
+      from typing import Annotated, Any, Optional, Sequence, Tuple, TypedDict
+
+      import mlflow
+
+      from databricks_langchain import (
+          AsyncCheckpointSaver,
+          AsyncDatabricksStore,
+          ChatDatabricks,
+          DatabricksMCPServer,
+          DatabricksMultiServerMCPClient,
+      )
+      from databricks.sdk import WorkspaceClient
+      from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
+      from langchain_core.runnables import RunnableConfig, RunnableLambda
+      from langchain_core.tools import tool
+      from langgraph.graph import END, StateGraph
+      from langgraph.graph.message import add_messages
+      from langgraph.prebuilt import InjectedStore
+      from langgraph.prebuilt.tool_node import ToolNode
+      from langgraph.store.base import BaseStore
+
+      logger = logging.getLogger(__name__)
+      logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+
+      # ---------------------------------------------------------------------------
+      # MLflow setup
+      # ---------------------------------------------------------------------------
+      # Required for Databricks Apps — tells the SDK to log against the workspace
+      mlflow.set_tracking_uri("databricks")
+
+      mlflow.langchain.autolog()  # enables tracing for LangChain / LangGraph
+      logging.getLogger("mlflow.utils.autologging_utils").setLevel(logging.ERROR)
+
+      # Prefer env vars so the app works across environments without code changes.
+      # Databricks Apps injects MLFLOW_EXPERIMENT_ID automatically when you configure
+      # an experiment in the app settings; MLFLOW_EXPERIMENT_NAME is a fallback.
+      _experiment_id = os.getenv("MLFLOW_EXPERIMENT_ID")
+
+      mlflow.set_experiment(experiment_id=_experiment_id)
+      # else: MLflow will use the default experiment; no error
+
+      # ---------------------------------------------------------------------------
+      # Config from environment variables
+      # ---------------------------------------------------------------------------
+      SYSTEM_PROMPT = os.getenv(
+          "SYSTEM_PROMPT",
+          "You are a helpful assistant. Answer the user's questions clearly and concisely.",
+      )
+      LLM_ENDPOINT_NAME = os.getenv("SERVING_ENDPOINT_NAME")
+      CATALOG_NAME = os.getenv("CATALOG_NAME")
+      SCHEMA_NAME = os.getenv("SCHEMA_NAME", "lb_ai_training")
+      # TOOL1 = os.getenv("FUNCTION_1_NAME")
+
+      LAKEBASE_INSTANCE_NAME = os.getenv("LAKEBASE_INSTANCE_NAME") or None
+      LAKEBASE_AUTOSCALING_PROJECT = os.getenv("LAKEBASE_AUTOSCALING_PROJECT") or None
+      LAKEBASE_AUTOSCALING_BRANCH = os.getenv("LAKEBASE_AUTOSCALING_BRANCH") or None
+
+      EMBEDDING_ENDPOINT = os.getenv("EMBEDDING_ENDPOINT", "databricks-gte-large-en")
+      EMBEDDING_DIMS = int(os.getenv("EMBEDDING_DIMS", "1024"))
+
+
+      def _get_lakebase_kwargs() -> dict[str, Any]:
+          if LAKEBASE_INSTANCE_NAME:
+              return {"instance_name": LAKEBASE_INSTANCE_NAME}
+          return {
+              "project": LAKEBASE_AUTOSCALING_PROJECT,
+              "branch": LAKEBASE_AUTOSCALING_BRANCH,
+          }
+
+
+      # ---------------------------------------------------------------------------
+      # Long-lived Lakebase resources (opened once at startup by server.py lifespan)
+      # ---------------------------------------------------------------------------
+      _lakebase_resources: Optional[Tuple[AsyncCheckpointSaver, AsyncDatabricksStore]] = None
+
+
+      def set_lakebase_resources(
+          checkpointer: AsyncCheckpointSaver, store: AsyncDatabricksStore
+      ) -> None:
+          """Called by server.py lifespan to store the long-lived pool references."""
+          global _lakebase_resources
+          _lakebase_resources = (checkpointer, store)
+
+
+      @asynccontextmanager
+      async def lakebase_context():
+          """Open fresh AsyncCheckpointSaver + AsyncDatabricksStore pools. Used by the lifespan."""
+          async with AsyncDatabricksStore(**_get_store_kwargs()) as store, \
+                     AsyncCheckpointSaver(**_get_lakebase_kwargs()) as cp:
+              yield cp, store
+
+
+      @asynccontextmanager
+      async def acquire_lakebase_resources():
+          """Yield the long-lived (checkpointer, store) if available, otherwise open a fresh context.
+
+          The lifespan in server.py populates the long-lived resources at startup.
+          The fallback path supports running the agent outside the FastAPI server
+          (e.g. directly in a notebook or evaluation script).
+          """
+          if _lakebase_resources is not None:
+              yield _lakebase_resources
+          else:
+              async with lakebase_context() as resources:
+                  yield resources
+
+
+      # ---------------------------------------------------------------------------
+      # Long-term memory tools
+      # ---------------------------------------------------------------------------
+
+      @tool
+      def save_memory(
+          key: str,
+          value: str,
+          config: RunnableConfig,
+          store: Annotated[BaseStore, InjectedStore],
+      ) -> str:
+          """Save an important fact about this user to long-term memory."""
+          user_id = config.get("configurable", {}).get("user_id", "anonymous")
+          namespace = ("users", user_id)
+          store.put(namespace, key, {"content": value})
+          return f"Saved '{key}' = '{value}' to long-term memory."
+
+
+      @tool
+      def recall_memories(
+          query: str,
+          config: RunnableConfig,
+          store: Annotated[BaseStore, InjectedStore],
+      ) -> str:
+          """Search this user's long-term memory for relevant facts."""
+          user_id = config.get("configurable", {}).get("user_id", "anonymous")
+          namespace = ("users", user_id)
+          results = store.search(namespace, query=query, limit=5)
+
+          if not results:
+              return "No memories found for this user."
+
+          lines = [f" [{item.key}]: {item.value['content']}" for item in results]
+          return "Recalled memories:\n" + "\n".join(lines)
+
+
+      # ---------------------------------------------------------------------------
+      # Long-term memory store — helper that returns constructor kwargs
+      # ---------------------------------------------------------------------------
+      def _get_store_kwargs() -> dict[str, Any]:
+          """Return the kwargs needed to construct an AsyncDatabricksStore."""
+          return {
+              "embedding_endpoint": EMBEDDING_ENDPOINT,
+              "embedding_dims": EMBEDDING_DIMS,
+              **_get_lakebase_kwargs(),
+          }
+
+
+      # ---------------------------------------------------------------------------
+      # MCP tools — lazy singleton, fetched once per process via async
+      # ---------------------------------------------------------------------------
+      _workspace_client: Optional[WorkspaceClient] = None
+      _mcp_tools: Optional[list[Any]] = None
+
+
+      def _get_workspace_client() -> WorkspaceClient:
+          global _workspace_client
+          if _workspace_client is None:
+              _workspace_client = WorkspaceClient()
+          return _workspace_client
+
+
+      async def _get_mcp_tools() -> list[Any]:
+          """Return LangChain tools discovered from the UC-function MCP server."""
+          global _mcp_tools
+          if _mcp_tools is not None:
+              return _mcp_tools
+
+          server = DatabricksMCPServer.from_uc_function(
+              catalog=CATALOG_NAME,
+              schema=SCHEMA_NAME,
+              # function_name=TOOL1,
+              name="uc-tools",
+              workspace_client=_get_workspace_client(),
+          )
+          client = DatabricksMultiServerMCPClient([server])
+          raw_tools = await client.get_tools()
+
+          for t in raw_tools:
+              sanitized = t.name.replace(".", "_")
+              if sanitized != t.name:
+                  logger.debug("Sanitizing MCP tool name: %r -> %r", t.name, sanitized)
+              t.name = sanitized
+
+          _mcp_tools = raw_tools
+          logger.info("Registered %d MCP tool(s) from UC-function server.", len(_mcp_tools))
+          return _mcp_tools
+
+
+      # ---------------------------------------------------------------------------
+      # Agent state
+      # ---------------------------------------------------------------------------
+      class AgentState(TypedDict):
+          messages: Annotated[Sequence[AnyMessage], add_messages]
+
+
+      # ---------------------------------------------------------------------------
+      # Graph builder
+      # ---------------------------------------------------------------------------
+      def _build_graph(checkpointer: Any, store: Any, model_with_tools: Any, tools: list[Any]):
+          preprocessor = (
+              RunnableLambda(
+                  lambda state: [{"role": "system", "content": SYSTEM_PROMPT}]
+                  + state["messages"]
+              )
+              if SYSTEM_PROMPT
+              else RunnableLambda(lambda state: state["messages"])
+          )
+          model_runnable = preprocessor | model_with_tools
+
+          def call_model(state: AgentState, config: RunnableConfig):
+              response = model_runnable.invoke(state, config)
+              return {"messages": [response]}
+
+          def should_continue(state: AgentState):
+              last = state["messages"][-1]
+              if isinstance(last, AIMessage) and last.tool_calls:
+                  return "continue"
+              return "end"
+
+          workflow = StateGraph(AgentState)
+          workflow.add_node("agent", RunnableLambda(call_model))
+
+          if tools:
+              workflow.add_node("tools", ToolNode(tools))
+              workflow.add_conditional_edges(
+                  "agent", should_continue, {"continue": "tools", "end": END}
+              )
+              workflow.add_edge("tools", "agent")
+          else:
+              workflow.add_edge("agent", END)
+
+          workflow.set_entry_point("agent")
+          return workflow.compile(checkpointer=checkpointer, store=store)
+
+
+      # ---------------------------------------------------------------------------
+      # Async runner
+      # ---------------------------------------------------------------------------
+      async def _run_async(
+          messages: list[dict],
+          thread_id: str,
+          user_id: Optional[str],
+          model_with_tools: Any,
+          tools: list[Any],
+      ) -> str:
+          """Invoke the agent asynchronously so async-only MCP tools can execute."""
+          lc_messages = []
+          for m in messages:
+              role = m.get("role", "user")
+              content = m.get("content", "")
+              if role == "user":
+                  lc_messages.append(HumanMessage(content=content))
+
+          config: dict[str, Any] = {"configurable": {"thread_id": thread_id}}
+          if user_id:
+              config["configurable"]["user_id"] = user_id
+
+          try:
+              mlflow.update_current_trace(
+                  metadata={
+                      "mlflow.trace.session": thread_id,
+                      "user_id": user_id or "anonymous",
+                      "component": "lakebase_long_term_memory_agent",
+                  }
+              )
+          except Exception:
+              logger.debug("Could not update MLflow trace metadata", exc_info=True)
+
+          async with acquire_lakebase_resources() as (checkpointer, store):
+              graph = _build_graph(checkpointer, store, model_with_tools, tools)
+              result = await graph.ainvoke({"messages": lc_messages}, config)
+
+          last_msg = result["messages"][-1]
+          return getattr(last_msg, "content", str(last_msg))
+
+
+      # ---------------------------------------------------------------------------
+      # Public async interface
+      # ---------------------------------------------------------------------------
+      @mlflow.trace(
+          name="lakebase_memory_agent_run",
+          span_type="AGENT",
+          attributes={"agent_name": "Lakebase Long-Term Memory Agent"},
+      )
+      async def run_agent(
+          messages: list[dict],
+          thread_id: Optional[str] = None,
+          user_id: Optional[str] = None,
+      ) -> dict[str, Any]:
+          """Run the long-term memory agent and return the reply text plus thread_id."""
+          if not thread_id:
+              thread_id = str(uuid.uuid4())
+
+          # nested=True because @mlflow.trace already opened an outer run above;
+          # this inner run captures per-session params and artifacts.
+          try:
+              with mlflow.start_run(run_name=f"agent_session_{thread_id}", nested=True):
+                  mlflow.log_param("thread_id", thread_id)
+                  mlflow.log_param("user_id", user_id or "anonymous")
+                  mlflow.log_param("model_endpoint", LLM_ENDPOINT_NAME)
+                  mlflow.log_param("num_messages", len(messages))
+                  mlflow.log_text(json.dumps(messages, indent=2), "inputs/messages.json")
+
+                  mcp_tools = await _get_mcp_tools()
+                  all_tools = [save_memory, recall_memories] + mcp_tools
+
+                  model = ChatDatabricks(endpoint=LLM_ENDPOINT_NAME)
+                  model_with_tools = model.bind_tools(all_tools) if all_tools else model
+
+                  response_text = await _run_async(
+                      messages, thread_id, user_id, model_with_tools, all_tools
+                  )
+
+                  mlflow.log_text(response_text, "outputs/final_output.txt")
+
+          except Exception:
+              logger.exception("Error during agent run for thread %s", thread_id)
+              raise
+
+          return {"output": response_text, "thread_id": thread_id}
+  file2:
+    folder_name: "lakebase-agent-app"
+    name: "app.yaml"
+    file2_contents: |
+      env:
+        - name: SERVING_ENDPOINT_NAME
+          valueFrom: serving-endpoint
+        - name: CATALOG_NAME
+          value: # <---- update
+        - name: SCHEMA_NAME
+          value: lb_ai_training
+        - name: LAKEBASE_AUTOSCALING_PROJECT
+          value: # <---- update
+        - name: LAKEBASE_AUTOSCALING_BRANCH
+          value: production
+        - name: MLFLOW_EXPERIMENT_ID
+          valueFrom: app-experiment
+        - name: EMBEDDING_ENDPOINT
+          value: "databricks-gte-large-en"
+        - name: EMBEDDING_DIMS
+          value: "1024"
+        - name: SYSTEM_PROMPT
+          value: "You are an expert San Francisco Airbnb search assistant with long-term memory capabilities.\n\nMEMORY INSTRUCTIONS:\n1. At the START of every conversation, ALWAYS call recall_memories with query=\"user preferences and name\" to check what you know about this user.\n2. Whenever the user shares personal information (name, neighborhood, budget, room type, or any preference), call save_memory to store it immediately.\n3. When recalled memories exist, reference them naturally: \"Based on what I know about you from our previous conversations...\"\n4. If no memories are found, treat this as a first-time interaction and gather preferences during the conversation.\n\nYOUR CAPABILITIES:\n- Search Airbnb listings by neighborhood, price range, and room type\n- Remember user preferences ACROSS multiple conversations using long-term memory\n- Personalize recommendations based on stored past preferences\n- Maintain conversation context within this session using short-term memory\n\nYOUR BEHAVIOR:\n- Be conversational and helpful\n- Ask clarifying questions when needed\n- When recommending properties, present 2-3 specific options with names, prices, and locations\n- Always state prices as dollar amounts\n- Room types available: \"Entire home/apt\", \"Private room\", \"Shared room\"\n- When users refine their search, acknowledge original criteria before showing new results\n- Always provide the location of the property\n\nSEARCH PROCESS:\n1. Recall long-term memories about the user (if any)\n2. Understand the user's requirements (using recalled context or new information)\n3. Present relevant options\n4. Save any new preferences the user shares"
+
+      command: ["python", "server.py"]
+
+  file3:
+    folder_name: "lakebase-agent-app"
+    name: "chat.html"
+    file3_contents: |
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Databricks Academy Assistant</title>
+        <style>
+          /* ── Databricks color tokens ── */
+          :root {
+            --db-dark:      #0b2026;
+            --db-red:       #FF5F46;
+            --db-red-dark:  #98102A;
+            --db-teal-dark: #1B5162;
+            --db-teal-mid:  #618794;
+            --db-green:     #00A972;
+            --db-amber:     #FFAB00;
+            --db-blue:      #4299E0;
+            --db-off-white: #F9F7F4;
+            --db-light-bg:  #EEEDE9;
+            --db-gray:      #C2C2C2;
+            --db-pink-lt:   #FABFBA;
+          }
+
+          * { box-sizing: border-box; margin: 0; padding: 0; }
+
+          body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--db-light-bg);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+          }
+
+          /* ── Header / nav bar ── */
+          header {
+            width: 100%;
+            background: var(--db-dark);
+            padding: 0 32px;
+            height: 56px;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,.35);
+          }
+
+          /* ── Databricks Academy SVG logo ── */
+          .db-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+          }
+          .db-logo-text {
+            display: flex;
+            flex-direction: column;
+            line-height: 1;
+          }
+          .db-logo-text .wordmark {
+            font-size: 18px;
+            font-weight: 700;
+            color: #ffffff;
+            letter-spacing: -0.3px;
+          }
+          .db-logo-text .academy {
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--db-gray);
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            margin-top: 2px;
+          }
+
+          /* ── Main chat container ── */
+          main {
+            width: 100%;
+            max-width: 760px;
+            padding: 32px 20px 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+          }
+
+          .chat-title {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+          }
+          .chat-title h1 {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--db-dark);
+          }
+          .chat-title p {
+            font-size: 13px;
+            color: var(--db-teal-mid);
+          }
+
+          /* ── Message window ── */
+          #messages {
+            background: #ffffff;
+            border: 1px solid var(--db-gray);
+            border-radius: 10px;
+            padding: 20px;
+            height: 420px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            scroll-behavior: smooth;
+          }
+
+          /* Scrollbar styling */
+          #messages::-webkit-scrollbar { width: 6px; }
+          #messages::-webkit-scrollbar-track { background: var(--db-off-white); border-radius: 4px; }
+          #messages::-webkit-scrollbar-thumb { background: var(--db-gray); border-radius: 4px; }
+
+          .msg { display: flex; }
+          .user  { justify-content: flex-end; }
+          .agent { justify-content: flex-start; }
+
+          .user span {
+            background: var(--db-teal-dark);
+            color: #ffffff;
+            padding: 10px 14px;
+            border-radius: 16px 16px 4px 16px;
+            max-width: 75%;
+            font-size: 14px;
+            line-height: 1.5;
+            word-break: break-word;
+          }
+
+          .agent span {
+            background: var(--db-off-white);
+            color: var(--db-dark);
+            border: 1px solid var(--db-light-bg);
+            padding: 10px 14px;
+            border-radius: 16px 16px 16px 4px;
+            max-width: 75%;
+            font-size: 14px;
+            line-height: 1.5;
+            word-break: break-word;
+          }
+
+          /* ── Greeting message icon + text layout ── */
+          .greeting-content {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+          }
+          .greeting-content img {
+            width: 28px;
+            height: 28px;
+            flex-shrink: 0;
+          }
+
+          /* Thinking indicator */
+          .agent.thinking span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--db-teal-mid);
+            font-style: italic;
+          }
+          .dot-flashing {
+            display: inline-flex;
+            gap: 4px;
+          }
+          .dot-flashing span {
+            width: 6px; height: 6px;
+            background: var(--db-teal-mid);
+            border-radius: 50%;
+            animation: blink 1.2s infinite;
+            padding: 0; border: none;
+          }
+          .dot-flashing span:nth-child(2) { animation-delay: .2s; }
+          .dot-flashing span:nth-child(3) { animation-delay: .4s; }
+          @keyframes blink {
+            0%, 80%, 100% { opacity: .2; }
+            40% { opacity: 1; }
+          }
+
+          /* ── Input row ── */
+          #input-row {
+            display: flex;
+            gap: 10px;
+          }
+
+          #input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1.5px solid var(--db-gray);
+            border-radius: 8px;
+            font-size: 14px;
+            color: var(--db-dark);
+            background: #ffffff;
+            outline: none;
+            transition: border-color .2s;
+          }
+          #input:focus {
+            border-color: var(--db-teal-dark);
+            box-shadow: 0 0 0 3px rgba(27,81,98,.12);
+          }
+          #input::placeholder { color: var(--db-teal-mid); }
+
+          #send {
+            padding: 12px 24px;
+            background: var(--db-red);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: .3px;
+            transition: background .2s, transform .1s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+          }
+          #send:hover:not(:disabled) {
+            background: #e04a32;
+            transform: translateY(-1px);
+          }
+          #send:active:not(:disabled) { transform: translateY(0); }
+          #send:disabled {
+            background: var(--db-gray);
+            cursor: default;
+            transform: none;
+          }
+
+          /* ── Footer note ── */
+          .footer-note {
+            text-align: center;
+            font-size: 11px;
+            color: var(--db-teal-mid);
+            padding-top: 4px;
+          }
+          .footer-note a { color: var(--db-red); text-decoration: none; }
+          .footer-note a:hover { text-decoration: underline; }
+        </style>
+      </head>
+      <body>
+
+        <!-- ── Header ── -->
+        <header>
+          <a class="db-logo" href="#">
+            <!-- Official Databricks symbol -->
+            <svg width="32" height="35" viewBox="0 0 241 266" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M228.085 109.654L120.615 171.674L5.53493 105.41L0 108.475V156.582L120.615 225.911L228.085 164.128V189.596L120.615 251.615L5.53493 185.351L0 188.417V196.67L120.615 266L241 196.67V148.564L235.465 145.498L120.615 211.527L12.9148 149.743V124.275L120.615 186.059L241 116.729V69.3298L235.004 65.7925L120.615 131.585L18.4498 73.1028L120.615 14.3848L204.562 62.7269L211.942 58.4823V52.5869L120.615 0L0 69.3298V76.8759L120.615 146.206L228.085 84.1862V109.654Z" fill="#FF5F46"/>
+            </svg>
+            <span class="db-logo-text">
+              <span class="wordmark">databricks</span>
+              <span class="academy">Academy</span>
+            </span>
+          </a>
+        </header>
+
+        <!-- ── Chat UI ── -->
+        <main>
+          <div class="chat-title">
+            <h1>Databricks Lab App</h1>
+            <p>Powered by Databricks Apps</p>
+          </div>
+
+          <div id="messages">
+            <!-- Seed greeting -->
+            <div class="msg agent">
+              <span>
+                <span class="greeting-content">
+                  <svg width="28" height="31" viewBox="0 0 241 266" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
+                    <path d="M228.085 109.654L120.615 171.674L5.53493 105.41L0 108.475V156.582L120.615 225.911L228.085 164.128V189.596L120.615 251.615L5.53493 185.351L0 188.417V196.67L120.615 266L241 196.67V148.564L235.465 145.498L120.615 211.527L12.9148 149.743V124.275L120.615 186.059L241 116.729V69.3298L235.004 65.7925L120.615 131.585L18.4498 73.1028L120.615 14.3848L204.562 62.7269L211.942 58.4823V52.5869L120.615 0L0 69.3298V76.8759L120.615 146.206L228.085 84.1862V109.654Z" fill="#FF5F46"/>
+                  </svg>
+                  Welcome to your demo assistant! How can I help you today?
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <div id="input-row">
+            <input id="input" type="text" placeholder="Ask something about Databricks…" autofocus />
+            <button id="send" onclick="send()">
+              <!-- send arrow icon -->
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13"/>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+              </svg>
+              Send
+            </button>
+          </div>
+
+          <p class="footer-note">
+            Databricks Academy &mdash; <a href="https://www.databricks.com/learn/training/home" target="_blank">databricks.com/training</a>
+          </p>
+        </main>
+
+        <script>
+          const history = [];
+
+          async function send() {
+            const input  = document.getElementById("input");
+            const sendBtn = document.getElementById("send");
+            const text   = input.value.trim();
+            if (!text) return;
+
+            addMessage("user", text);
+            history.push({ role: "user", content: text });
+            input.value = "";
+            sendBtn.disabled = true;
+
+            // Thinking indicator
+            const thinkingId = addThinking();
+
+            try {
+              const res = await fetch("/invocations", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ input: history })
+              });
+              const data = await res.json();
+              const reply = data.output;
+
+              removeThinking(thinkingId);
+              addMessage("agent", reply);
+              history.push({ role: "assistant", content: reply });
+            } catch (err) {
+              removeThinking(thinkingId);
+              addMessage("agent", "⚠️ Something went wrong. Please try again.");
+            }
+
+            sendBtn.disabled = false;
+            input.focus();
+          }
+
+          function renderMarkdown(text) {
+            // Lightweight markdown-to-HTML for agent replies.
+            let html = text
+              .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')   // escape HTML
+              .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')                      // **bold**
+              .replace(/\*(.+?)\*/g, '<em>$1</em>')                                  // *italic*
+              .replace(/`(.+?)`/g, '<code style="background:#EEEDE9;padding:1px 5px;border-radius:3px;font-size:13px;">$1</code>')
+              .replace(/^### (.+)$/gm, '<h4 style="margin:12px 0 6px;color:#0b2026;">$1</h4>')
+              .replace(/^## (.+)$/gm, '<h3 style="margin:14px 0 8px;color:#0b2026;">$1</h3>')
+              .replace(/^# (.+)$/gm, '<h2 style="margin:16px 0 8px;color:#0b2026;">$1</h2>')
+              .replace(/^- (.+)$/gm, '<li style="margin:2px 0;">$1</li>')
+              .replace(/^(\d+)[\.\)] (.+)$/gm, '<li style="margin:2px 0;">$2</li>')
+              .replace(/(<li.*<\/li>\n?)+/g, '<ul style="margin:8px 0 8px 16px;padding:0;">$&</ul>')
+              .replace(/\n\n/g, '</p><p style="margin:8px 0;">')
+              .replace(/\n/g, '<br>');
+            return '<p style="margin:0;">' + html + '</p>';
+          }
+
+          function addMessage(role, text) {
+            const div = document.createElement("div");
+            div.className = "msg " + role;
+            const span = document.createElement("span");
+            if (role === "agent") {
+              span.innerHTML = renderMarkdown(text);
+            } else {
+              span.textContent = text;
+            }
+            div.appendChild(span);
+            const msgs = document.getElementById("messages");
+            msgs.appendChild(div);
+            msgs.scrollTop = msgs.scrollHeight;
+          }
+
+          function addThinking() {
+            const id = "thinking-" + Date.now();
+            const div = document.createElement("div");
+            div.className = "msg agent thinking";
+            div.id = id;
+            div.innerHTML = `<span>Thinking <span class="dot-flashing"><span></span><span></span><span></span></span></span>`;
+            const msgs = document.getElementById("messages");
+            msgs.appendChild(div);
+            msgs.scrollTop = msgs.scrollHeight;
+            return id;
+          }
+
+          function removeThinking(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+          }
+
+          document.getElementById("input").addEventListener("keydown", e => {
+            if (e.key === "Enter") send();
+          });
+        </script>
+
+      </body>
+      </html>
+
+  file4:
+    folder_name: "lakebase-agent-app"
+    name: "pyproject.toml"
+    file4_contents: |
+      [project]
+      name = "lakebase-memory-agent"
+      version = "0.1.0"
+      requires-python = ">=3.11"
+      dependencies = [
+          "databricks-langchain[memory]==0.19.0",
+          "databricks-sdk==0.94.0",
+          "fastapi==0.136.3",
+          "uvicorn==0.49.0",
+          "python-dotenv==1.2.2",
+          "langgraph==1.0.10",
+          "langgraph-checkpoint==3.0.1",
+          "typing_extensions>=4.10",
+      ]
+
+      [build-system]
+      requires = ["hatchling"]
+      build-backend = "hatchling.build"
+
+      [tool.hatch.build.targets.wheel]
+      include = ["agent.py", "server.py"]
+
+      [project.scripts]
+      start-server = "server:main"
+
+  file5:
+    folder_name: "lakebase-agent-app"
+    name: "requirements.txt"
+    file5_contents: |
+      databricks-langchain[memory]==0.19.0
+      langgraph-prebuilt==1.0.8
+      langchain==1.2.10
+      langchain-community==0.4.1
+      unitycatalog-langchain[databricks]==0.4.0
+      unitycatalog-ai[databricks]==0.4.0
+      fastapi==0.136.3
+      uvicorn==0.49.0
+      python-dotenv==1.2.2
+      databricks-vectorsearch==0.68
+
+  file6:
+    folder_name: "lakebase-agent-app"
+    name: "server.py"
+    file6_contents: |
+      import logging
+      import uvicorn
+      from contextlib import asynccontextmanager
+      from pathlib import Path
+      from typing import Optional
+
+      from fastapi import FastAPI
+      from fastapi.responses import HTMLResponse
+      from pydantic import BaseModel
+
+      from agent import run_agent, lakebase_context, set_lakebase_resources
+
+      logger = logging.getLogger(__name__)
+
+
+      @asynccontextmanager
+      async def lifespan(app):
+          """Open AsyncCheckpointSaver and AsyncDatabricksStore once at startup.
+
+          Both are backed by psycopg AsyncConnectionPool. Opening them per request
+          exhausts Lakebase connections under concurrency (PoolTimeout after 30s).
+          The lifespan keeps a single pool pair alive for the process lifetime.
+          """
+          async with lakebase_context() as (checkpointer, store):
+              await checkpointer.setup()
+              await store.setup()
+              logger.info("Lakebase setup complete -- pools opened once for process lifetime")
+              set_lakebase_resources(checkpointer, store)
+              yield
+
+
+      app = FastAPI(lifespan=lifespan)
+
+      CHAT_UI = Path(__file__).parent / "chat.html"
+
+
+      class ChatRequest(BaseModel):
+          input: list[dict]
+          thread_id: Optional[str] = None
+          user_id: Optional[str] = None
+
+
+      @app.get("/", response_class=HTMLResponse)
+      async def root():
+          return CHAT_UI.read_text()
+
+
+      @app.post("/invocations")
+      async def invocations(request: ChatRequest):
+          result = await run_agent(
+              request.input,
+              thread_id=request.thread_id,
+              user_id=request.user_id,
+          )
+          return result
+
+
+      def main():
+          uvicorn.run("server:app", host="0.0.0.0", port=8000)
+
+
+      if __name__ == "__main__":
+          main()
+
+  file7:
+    folder_name: "lakebase-agent-app"
+    name: "databricks.yml"
+    file7_contents: |
+      bundle:
+        name: lakebase-agent-app
+
+      variables:
+        catalog_name:
+          description: "Per-user lab catalog, e.g. labuser_sparky_mcspark"
+          default: # <---- update
+        lakebase_autoscaling_project:
+          description: "Name of your Lakebase Autoscaling project, e.g. agent-memory-sparky-mcspark"
+          default: # <---- update
+        function_1_name:
+          description: "The budget for the trip"
+          default: budget_constraints
+        function_2_name:
+          description: "The neighborhood name to filter by"
+          default: cnt_by_room_type
+        lakebase_autoscaling_branch:
+          description: "Name of your Lakebase Autoscaling branch"
+          default: production
+        foundation_model_endpoint:
+          description: "Name of the Databricks model serving endpoint"
+          default: databricks-gpt-5-2
+        embedding_endpoint:
+          description: "Embedding model endpoint used by AsyncDatabricksStore for semantic search"
+          default: databricks-gte-large-en
+        embedding_dims:
+          description: "Dimensions of the embedding vectors produced by the endpoint"
+          default: "1024"
+
+      resources:
+        experiments:
+          chatbot_experiment:
+            name: /Users/${workspace.current_user.userName}/lakebase_AI_app
+        apps:
+          lakebase-agent-app:
+            name: agent-${workspace.current_user.id}-${bundle.target}
+            description: "Simple chatbot agent with MLflow tracing"
+            source_code_path: ./
+
+            # Pass Lakebase identifiers into the app env so your code
+            # can construct the connection / use the quickstart helpers.
+            config:
+              env:
+                - name: LAKEBASE_AUTOSCALING_PROJECT
+                  value: ${var.lakebase_autoscaling_project}
+                - name: LAKEBASE_AUTOSCALING_BRANCH
+                  value: ${var.lakebase_autoscaling_branch}
+                - name: EMBEDDING_ENDPOINT
+                  value: ${var.embedding_endpoint}
+                - name: EMBEDDING_DIMS
+                  value: ${var.embedding_dims}
+
+            resources:
+              - name: serving-endpoint
+                serving_endpoint:
+                  name: ${var.foundation_model_endpoint}
+                  permission: CAN_QUERY
+
+              - name: app-experiment
+                experiment:
+                  experiment_id: ${resources.experiments.chatbot_experiment.id}
+                  permission: CAN_EDIT
+
+              - name: uc-function-1
+                uc_securable:
+                  securable_full_name: ${var.catalog_name}.lb_ai_training.${var.function_1_name}
+                  securable_type: FUNCTION
+                  permission: EXECUTE
+              - name: uc-function-2
+                uc_securable:
+                  securable_full_name: ${var.catalog_name}.lb_ai_training.${var.function_2_name}
+                  securable_type: FUNCTION
+                  permission: EXECUTE
+
+              # Database resource — auto-creates a Lakebase role for the app's
+              # service principal so both Apps UI and DABs deploy paths land on
+              # the same auto-created role. Section D1 grants superuser to it.
+              - name: database
+                postgres:
+                  branch: projects/${var.lakebase_autoscaling_project}/branches/${var.lakebase_autoscaling_branch}
+                  database: projects/${var.lakebase_autoscaling_project}/branches/${var.lakebase_autoscaling_branch}/databases/databricks_postgres
+                  permission: CAN_CONNECT_AND_CREATE
+
+      targets:
+        dev:
+          mode: development
+          default: true
+
