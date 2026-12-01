@@ -32,3 +32,12 @@ https://employee-academy.databricks.com/learn/courses/5852/deploying-and-monitor
 
 - lab: https://partner-academy.databricks.com/learn/courses/5849/deploying-and-monitoring-agent-applications-on-databricks
 - elearning: https://partner-academy.databricks.com/learn/courses/5855/deploying-and-monitoring-agent-applications-on-databricks
+
+---
+
+# Additional modules
+
+## Get Started with Databricks for Generative AI
+branch=[get-started-with-databricks-for-generative-ai](https://github.com/productiveAnalytics/databricks-Gen-AI-certification/tree/get-started-with-databricks-for-generative-ai)
+
+https://partner-academy.databricks.com/learn/courses/3479/get-started-with-databricks-for-generative-ai
