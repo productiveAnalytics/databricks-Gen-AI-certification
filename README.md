@@ -26,4 +26,9 @@ https://employee-academy.databricks.com/learn/courses/5061/agent-evaluation-on-d
 - elearning: https://partner-academy.databricks.com/learn/courses/5062/agent-evaluation-on-databricks
 
 ## Module 4: Deploying and Monitoring Agent Applications on Databricks
+branch=[deploying-and-monitoring-agents-on-databricks](https://github.com/productiveAnalytics/databricks-Gen-AI-certification/tree/deploying-and-monitoring-agents-on-databricks)
+
 https://employee-academy.databricks.com/learn/courses/5852/deploying-and-monitoring-agent-applications-on-databricks
+
+- lab: https://partner-academy.databricks.com/learn/courses/5849/deploying-and-monitoring-agent-applications-on-databricks
+- elearning: https://partner-academy.databricks.com/learn/courses/5855/deploying-and-monitoring-agent-applications-on-databricks
